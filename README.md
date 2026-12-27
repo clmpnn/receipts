@@ -1,5 +1,7 @@
 # Singapore GST Ledger
 
+[![Tests](https://github.com/clmpnn/receipts/actions/workflows/test.yml/badge.svg)](https://github.com/clmpnn/receipts/actions/workflows/test.yml)
+
 A small web app that records receipts and works out the 9% Singapore GST
 inside each total, exact to the cent.
 
