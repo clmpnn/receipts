@@ -1,54 +1,49 @@
-<div align="center">
+# Singapore GST Ledger
 
-# 🧾 receipts
+A small web app that records receipts and works out the 9% Singapore GST
+inside each total, exact to the cent.
 
-### Fast, clean digital receipt generation — no sign-up required
+- Live app: https://receipts-sigma-five.vercel.app
+- Test plan: [TESTPLAN.md](TESTPLAN.md)
 
-[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=vercel&logoColor=white)](https://receipts-clmpnn1.vercel.app/)
-[![Deployed on Vercel](https://img.shields.io/badge/deployed%20on-Vercel-000?style=for-the-badge&logo=vercel)](https://vercel.com)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+## What it does
 
-[**🌐 Open the app →**](https://receipts-clmpnn1.vercel.app/)
+- Saves a receipt: merchant, date, total, and whether it is zero-rated.
+- Finds the GST inside a tax-inclusive total: total x 9 / 109, rounded half up.
+- Shows the number of receipts, total spend and total GST on one page.
 
-</div>
+## How it is built
 
----
+- Python and FastAPI for the API and the page
+- PostgreSQL on Neon, with CHECK constraints on every amount
+- 11 pytest unit tests, run by GitHub Actions on every push
+- Hosted on Vercel, with a Dockerfile to run it anywhere
 
-## 📖 About
+## Run it on your machine
 
-**receipts** is a lightweight web app for generating clean, professional-looking receipts in seconds — enter your details, add line items, and get a ready-to-share receipt instantly.
+You need Python 3.11 or newer and a PostgreSQL database.
 
+    git clone https://github.com/clmpnn/receipts.git
+    cd receipts
+    pip install -r requirements.txt
+    export DATABASE_URL=postgresql://user:password@localhost:5432/receipts
+    uvicorn main:app --reload
 
-## ✨ Features
+Open http://localhost:8000. In PowerShell, set the address with
+$env:DATABASE_URL = "postgresql://..." instead of export.
 
-- 🧾 Custom line items with quantity, unit price, and computed totals
-- 🧮 Automatic subtotal, tax, and grand total calculation
-- 🎨 Clean, print-ready receipt layout
-- 📤 Export or download as an image / PDF
-- ⚡ Fully client-side — no account, no backend, no data leaves your browser
-- 📱 Responsive design, works on mobile and desktop
+Run the tests with: pytest
 
-## 🚀 Live Demo
+## API
 
-👉 **[receipts-clmpnn1.vercel.app](https://receipts-clmpnn1.vercel.app/)**
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | /receipts | Lists receipts and totals (limit, offset) |
+| POST | /receipts | Adds a receipt |
+| DELETE | /receipts | Deletes every receipt |
+| GET | /health | Says whether a database address is set |
 
-## 🛠️ Getting Started
+## Known limits
 
-```bash
-git clone [https://github.com/clmpnn/receipts.git](https://github.com/clmpnn/receipts.git)
-cd receipts
-npm install
-npm run dev
-```
-
-Then open `http://localhost:3000` (or the port shown in your terminal).
-
-## 📄 License
-
-Released under the MIT License.
-
----
-
-<div align="center">
-Simple receipts, done in seconds.
-</div>
+- There is no login. This is a demo, so do not enter real receipts.
+- The page shows the newest 100 receipts. The totals count all of them.
