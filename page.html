@@ -154,7 +154,13 @@
 
     const dollars = (cents) => (cents / 100).toLocaleString("en-SG", { style: "currency", currency: "SGD" });
 
-    const today = () => new Date().toISOString().split("T")[0];
+    // Today, where the reader is. toISOString() would give the day in UTC, and in
+    // Singapore that is still yesterday until 8 in the morning.
+    function today() {
+      const now = new Date();
+      const two = (number) => String(number).padStart(2, "0");
+      return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+    }
 
     // Text goes into the page as text. A name like <img onerror=...> is shown, not run.
     function cell(text, className = "") {

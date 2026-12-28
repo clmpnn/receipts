@@ -1,5 +1,6 @@
 """The page, in a real browser."""
 
+import datetime as dt
 import re
 from collections.abc import Iterator
 
@@ -57,6 +58,18 @@ def test_a_name_with_code_in_it_is_shown_and_not_run(page):
     expect(page.locator("#rows tr").first).to_contain_text(attack)
     expect(page.locator("#rows img")).to_have_count(0)
     expect(page).to_have_title("Singapore GST Ledger")
+
+
+def test_early_in_the_morning_in_singapore_it_is_already_today(browser, ledger, site):
+    """At 7:00 there, it is still 23:00 of the day before in UTC."""
+    context = browser.new_context(base_url=site, timezone_id="Asia/Singapore")
+    page = context.new_page()
+    singapore = dt.timezone(dt.timedelta(hours=8))
+    page.clock.set_fixed_time(dt.datetime(2026, 12, 28, 7, 0, tzinfo=singapore))
+    page.goto("/")
+
+    expect(page.get_by_label("Date on the receipt")).to_have_value("2026-12-28")
+    context.close()
 
 
 def test_a_refusal_by_the_server_reads_like_a_sentence(page):
