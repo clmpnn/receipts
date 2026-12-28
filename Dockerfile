@@ -1,16 +1,15 @@
-﻿FROM python:3.11-slim AS builder
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && rm -rf /var/lib/apt/lists/*
+# The first stage installs the packages. The second one gets only the result.
+FROM python:3.13-slim AS builder
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN pip install --no-cache-dir --prefix=/packages -r requirements.txt
 
-FROM python:3.11-slim
-WORKDIR /app
+FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
-COPY main.py .
-COPY requirements.txt .
+COPY --from=builder /packages /usr/local
+WORKDIR /app
+COPY main.py page.html ./
+# Not as root, so a hole in the app is not a hole in the container
+RUN useradd --system visitor
+USER visitor
 EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

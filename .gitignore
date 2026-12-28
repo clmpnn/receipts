@@ -1,43 +1,20 @@
-# Environment variables and secrets (Never commit!)
+# Settings and secrets
 .env
-.env.*
-*.env
-terraform.tfvars
 *.tfvars
-*.tfvars.json
 
-# Python virtual environment & runtime artifacts
+# Python
 .venv/
-env/
-venv/
-ENV/
 __pycache__/
-*.py[cod]
-*$py.class
-*.pyd
-
-# Testing & Coverage caches
+*.pyc
 .pytest_cache/
-.coverage
-htmlcov/
-.tox/
-.nox/
 
-# Terraform state & provider binaries
+# Terraform
 .terraform/
-.terraform.lock.hcl
-*.tfstate
-*.tfstate.*
+*.tfstate*
 *.tfplan
-crash.log
 
-# IDE & OS-specific files
+# Editors and systems
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Docker local temp artifacts
-.dockerignore.dockerignore
-Dockerfile.dockerfile

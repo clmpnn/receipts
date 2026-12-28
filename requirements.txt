@@ -1,5 +1,5 @@
-fastapi
-uvicorn[standard]
-psycopg2-binary
-python-dotenv
-pytest
+# What the app needs to run, pinned to the versions it was tested with.
+fastapi==0.169.1
+psycopg2-binary==2.9.13
+pydantic==2.14.4
+uvicorn==0.58.0

@@ -1,8 +1,5 @@
-﻿__pycache__/
-*.pyc
-.env
-.venv/
-.pytest_cache/
-.git/
-Dockerfile
-.dockerignore
+# Only what the Dockerfile copies
+*
+!main.py
+!page.html
+!requirements.txt

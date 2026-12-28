@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Singapore GST Ledger</title>
+  <meta name="description" content="Finds the Singapore sales tax inside a receipt total, exact to the cent.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23176b45'/><path d='M8 6h16v20l-4-2.5-4 2.5-4-2.5L8 26z' fill='white'/><path d='M12 12h8M12 17h8' stroke='%23176b45' stroke-width='2'/></svg>">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: light-dark(#f4f5f2, #111613);
+      --card: light-dark(#ffffff, #1a211d);
+      --line: light-dark(#d5dad3, #333d37);
+      --field: light-dark(#7d877f, #76827a);
+      --text: light-dark(#1b211d, #e8ede9);
+      --quiet: light-dark(#59635c, #a7b2aa);
+      --green: #176b45;
+      --good: light-dark(#176b45, #6fd3a2);
+      --bad: light-dark(#b3261e, #ffb4ab);
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    h1 { font-size: 1.75rem; line-height: 1.2; }
+    h2 { margin-bottom: 14px; font-size: 1.1rem; }
+    a { color: var(--good); }
+    header p { max-width: 62ch; margin-top: 8px; color: var(--quiet); }
+    main { display: grid; gap: 20px; margin: 24px 0; }
+    @media (min-width: 860px) { main { grid-template-columns: 300px 1fr; align-items: start; } }
+    section { padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); min-width: 0; }
+
+    label { display: block; font-weight: 600; font-size: .9rem; }
+    label.tick { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+    input:not([type="checkbox"]) {
+      width: 100%;
+      margin: 4px 0 14px;
+      padding: 9px 11px;
+      border: 1px solid var(--field);
+      border-radius: 5px;
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+    }
+    :focus-visible { outline: 3px solid var(--good); outline-offset: 1px; }
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 5px;
+      background: var(--green);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #0f5133; }
+    button:disabled { opacity: .6; cursor: default; }
+    form button { width: 100%; margin-top: 16px; }
+    button.plain { padding: 6px 0; background: none; color: var(--bad); text-decoration: underline; }
+    #message { min-height: 1.5em; margin-top: 10px; font-size: .92rem; }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+
+    dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+    dl div { padding-left: 10px; border-left: 3px solid var(--green); min-width: 0; }
+    dt { color: var(--quiet); font-size: .85rem; }
+    dd { font-size: clamp(1rem, 4.4vw, 1.3rem); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+    .scroll { overflow-x: auto; }  /* only for very large amounts on a small phone */
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--quiet); font-size: .85rem; font-weight: 600; }
+    td { font-variant-numeric: tabular-nums; }
+    td.name { overflow-wrap: anywhere; font-weight: 600; }
+    td small { display: block; color: var(--quiet); font-size: .85rem; font-weight: 400; }
+    .number { text-align: right; white-space: nowrap; }
+    .number:last-child { padding-right: 0; }
+    .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-top: 14px; color: var(--quiet); font-size: .9rem; }
+    footer { color: var(--quiet); font-size: .9rem; }
+    @media (max-width: 380px) {
+      body { padding-inline: 10px; }
+      section { padding: 14px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Singapore GST Ledger</h1>
+    <p>Shop prices in Singapore already include a sales tax, called GST. Enter the total of a
+      receipt, and the ledger finds the tax inside it, exact to the cent.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="add">
+      <h2 id="add">Add a receipt</h2>
+      <form id="form">
+        <label for="merchant">Merchant</label>
+        <input id="merchant" required autocomplete="off" placeholder="FairPrice">
+        <label for="date">Date on the receipt</label>
+        <input id="date" type="date" required>
+        <label for="amount">Total in dollars</label>
+        <input id="amount" type="number" required min="0.01" step="0.01" inputmode="decimal" placeholder="25.00">
+        <label class="tick"><input id="zero" type="checkbox"> Zero-rated, such as an export</label>
+        <button id="save">Save receipt</button>
+        <p id="message" role="status"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="receipts">
+      <h2 id="receipts">Receipts</h2>
+      <dl>
+        <div><dt>Receipts</dt><dd id="count">0</dd></div>
+        <div><dt>Total</dt><dd id="total">$0.00</dd></div>
+        <div><dt>GST inside</dt><dd id="gst">$0.00</dd></div>
+      </dl>
+      <div class="scroll" role="region" aria-labelledby="receipts" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Merchant and date</th>
+              <th scope="col" class="number">Total</th>
+              <th scope="col" class="number">GST inside</th>
+            </tr>
+          </thead>
+          <tbody id="rows"><tr><td colspan="3">Loading the receipts.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="under">
+        <p>Only you see what you add. It is deleted after a week.</p>
+        <button id="clear" class="plain" hidden>Delete my receipts</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>GST inside = total × 9 ÷ 109. $25.00 holds 2500 × 9 ÷ 109 = 206.42 cents, so $2.06.</p>
+    <p><a href="https://github.com/clmpnn/receipts">Code</a> ·
+      <a href="https://github.com/clmpnn/receipts/blob/main/TESTPLAN.md">Test plan</a> ·
+      <a href="https://github.com/clmpnn/receipts/tree/main/qa/bug-reports">Bug reports</a> ·
+      <a href="/docs">API</a></p>
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const dollars = (cents) => (cents / 100).toLocaleString("en-SG", { style: "currency", currency: "SGD" });
+
+    const today = () => new Date().toISOString().split("T")[0];
+
+    // Text goes into the page as text. A name like <img onerror=...> is shown, not run.
+    function cell(text, className = "") {
+      const td = document.createElement("td");
+      td.textContent = text;
+      td.className = className;
+      return td;
+    }
+
+    function row(receipt) {
+      const day = document.createElement("small");
+      day.textContent = receipt.is_sample ? `${receipt.date}, sample` : receipt.date;
+      const name = cell(receipt.merchant, "name");
+      name.append(day);
+      const tr = document.createElement("tr");
+      tr.append(
+        name,
+        cell(dollars(receipt.amount_cents), "number"),
+        cell(dollars(receipt.gst_cents), "number"),
+      );
+      return tr;
+    }
+
+    function note(text) {
+      const td = cell(text);
+      td.colSpan = 3;
+      const tr = document.createElement("tr");
+      tr.append(td);
+      $("rows").replaceChildren(tr);
+    }
+
+    async function ask(path, options) {
+      const answer = await fetch(path, options);
+      const body = await answer.json();
+      if (!answer.ok) throw new Error(body.detail);
+      return body;
+    }
+
+    async function show() {
+      // The free database sleeps when nobody visits, and takes a moment to wake up.
+      const waking = setTimeout(() => note("Waking up the database. This takes a few seconds."), 1500);
+      try {
+        const ledger = await ask("/receipts");
+        $("count").textContent = ledger.count;
+        $("total").textContent = dollars(ledger.total_amount_cents);
+        $("gst").textContent = dollars(ledger.total_gst_cents);
+        $("rows").replaceChildren(...ledger.data.map(row));
+        $("clear").hidden = ledger.data.every((receipt) => receipt.is_sample);
+      } catch (error) {
+        note(error.message);
+      } finally {
+        clearTimeout(waking);
+      }
+    }
+
+    function say(text, className) {
+      $("message").textContent = text;
+      $("message").className = className;
+    }
+
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      $("save").disabled = true;
+      say("", "");
+      try {
+        const receipt = await ask("/receipts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            merchant: $("merchant").value,
+            date: $("date").value,
+            amount_cents: Math.round($("amount").value * 100),
+            is_zero_rated: $("zero").checked,
+          }),
+        });
+        say(`Saved. ${dollars(receipt.gst_cents)} of it is GST.`, "good");
+        $("form").reset();
+        $("date").value = today();
+        await show();
+      } catch (error) {
+        say(error.message, "bad");
+      } finally {
+        $("save").disabled = false;
+      }
+    });
+
+    $("clear").addEventListener("click", async () => {
+      if (!confirm("Delete the receipts you added? The samples stay.")) return;
+      try {
+        await ask("/receipts", { method: "DELETE" });
+        say("Your receipts are deleted.", "good");
+        await show();
+      } catch (error) {
+        say(error.message, "bad");
+      }
+    });
+
+    $("date").value = today();
+    show();
+  </script>
+</body>
+</html>

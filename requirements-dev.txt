@@ -1,0 +1,5 @@
+# What the app needs, plus what the tests need.
+-r requirements.txt
+httpx2==2.18.2
+playwright==1.63.0
+pytest==9.2.0
