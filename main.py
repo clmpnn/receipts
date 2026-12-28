@@ -19,7 +19,7 @@ import psycopg2
 from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from psycopg2.extras import RealDictCursor
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
@@ -64,14 +64,33 @@ def calculate_gst_cents(
 
 # --- What comes in and goes out ---
 
+MAX_CENTS = 2_147_483_647  # the largest whole number that the column can hold
+
 
 class ReceiptIn(BaseModel):
-    merchant: str = Field(min_length=1, max_length=255)
+    merchant: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=255,
+            pattern=r"^[^\x00-\x1f\x7f]*$",  # no control characters
+        ),
+    ]
     date: dt.date
-    amount_cents: int = Field(gt=0, description="The total, GST included")
+    amount_cents: int = Field(gt=0, le=MAX_CENTS, description="The total, GST included")
     is_zero_rated: bool = Field(
         default=False, description="Taxed at 0%, as exports are (GST Act, section 21)"
     )
+
+    @field_validator("date")
+    @classmethod
+    def check_the_day(cls, day: dt.date) -> dt.date:
+        gst_rate_on(day)  # refuses a day before there was any GST
+        # Where the reader is, it can already be tomorrow.
+        if day > dt.datetime.now(dt.UTC).date() + dt.timedelta(days=1):
+            raise ValueError("This day is in the future")
+        return day
 
 
 class ReceiptOut(BaseModel):
@@ -174,7 +193,7 @@ def save(cursor: RealDictCursor, receipt: ReceiptIn, visitor: str) -> dict[str, 
         RETURNING *, visitor = %s AS is_sample
         """,
         (
-            receipt.merchant.strip(),
+            receipt.merchant,
             receipt.date,
             receipt.amount_cents,
             gst,

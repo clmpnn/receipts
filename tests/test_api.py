@@ -1,5 +1,7 @@
 """The API and the database behind it."""
 
+import datetime as dt
+
 import psycopg2
 import pytest
 
@@ -49,6 +51,53 @@ def test_a_zero_rated_receipt_holds_no_tax(visitor):
     receipt = add(visitor, is_zero_rated=True)
 
     assert (receipt["gst_rate"], receipt["gst_cents"]) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("merchant", ""),
+        ("merchant", "   "),
+        ("merchant", "x" * 256),
+        ("merchant", "two\nlines"),
+        ("merchant", "\x00"),
+        ("merchant", None),
+        ("amount_cents", 0),
+        ("amount_cents", -1),
+        ("amount_cents", 2_147_483_648),
+        ("amount_cents", 25.5),
+        ("amount_cents", "a lot"),
+        ("date", "1994-03-31"),
+        ("date", "2026-02-30"),
+        ("date", "yesterday"),
+        ("date", (dt.date.today() + dt.timedelta(days=3)).isoformat()),
+    ],
+)
+def test_bad_input_is_refused_by_name_and_nothing_is_saved(visitor, field, value):
+    response = visitor.post("/receipts", json=LUNCH | {field: value})
+
+    assert response.status_code == 422
+    assert [problem["loc"][-1] for problem in response.json()["detail"]] == [field]
+    assert own(visitor) == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("merchant", "x" * 255),
+        ("merchant", "老巴刹 Lau Pa Sat"),
+        ("amount_cents", 1),
+        ("amount_cents", 2_147_483_647),
+        ("date", "1994-04-01"),
+        ("date", dt.date.today().isoformat()),
+    ],
+)
+def test_the_last_values_that_are_still_fine(visitor, field, value):
+    assert add(visitor, **{field: value})[field] == value
+
+
+def test_spaces_around_the_merchant_are_dropped(visitor):
+    assert add(visitor, merchant="  Grab ")["merchant"] == "Grab"
 
 
 def test_sql_in_a_name_is_only_text(visitor):

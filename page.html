@@ -102,11 +102,11 @@
       <h2 id="add">Add a receipt</h2>
       <form id="form">
         <label for="merchant">Merchant</label>
-        <input id="merchant" required autocomplete="off" placeholder="FairPrice">
+        <input id="merchant" required maxlength="255" autocomplete="off" placeholder="FairPrice">
         <label for="date">Date on the receipt</label>
-        <input id="date" type="date" required>
+        <input id="date" type="date" required min="1994-04-01">
         <label for="amount">Total in dollars</label>
-        <input id="amount" type="number" required min="0.01" step="0.01" inputmode="decimal" placeholder="25.00">
+        <input id="amount" type="number" required min="0.01" max="21474836.47" step="0.01" inputmode="decimal" placeholder="25.00">
         <label class="tick"><input id="zero" type="checkbox"> Zero-rated, such as an export</label>
         <button id="save">Save receipt</button>
         <p id="message" role="status"></p>
@@ -150,6 +150,7 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const NAMES = { merchant: "Merchant", date: "Date", amount_cents: "Total" };
 
     const dollars = (cents) => (cents / 100).toLocaleString("en-SG", { style: "currency", currency: "SGD" });
 
@@ -186,11 +187,14 @@
       $("rows").replaceChildren(tr);
     }
 
+    /** Send a request, and turn a refusal into a sentence that a person can read. */
     async function ask(path, options) {
       const answer = await fetch(path, options);
       const body = await answer.json();
-      if (!answer.ok) throw new Error(body.detail);
-      return body;
+      if (answer.ok) return body;
+      if (typeof body.detail === "string") throw new Error(body.detail);
+      throw new Error(body.detail.map(({ loc, msg }) =>
+        `${NAMES[loc.at(-1)] ?? loc.at(-1)}: ${msg.replace("Value error, ", "")}`).join(". "));
     }
 
     async function show() {
@@ -252,7 +256,7 @@
       }
     });
 
-    $("date").value = today();
+    $("date").value = $("date").max = today();
     show();
   </script>
 </body>

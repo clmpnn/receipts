@@ -58,6 +58,16 @@ def test_a_name_with_code_in_it_is_shown_and_not_run(page):
     expect(page).to_have_title("Singapore GST Ledger")
 
 
+def test_a_refusal_by_the_server_reads_like_a_sentence(page):
+    # The field stops long names itself. Take that away to hear the server's answer.
+    page.locator("#merchant").evaluate("field => field.removeAttribute('maxlength')")
+    save(page, merchant="x" * 256)
+
+    expect(page.get_by_role("status")).to_have_text(
+        "Merchant: String should have at most 255 characters"
+    )
+
+
 def test_delete_appears_with_the_first_own_receipt_and_spares_the_samples(page):
     delete = page.get_by_role("button", name="Delete my receipts")
     expect(delete).to_be_hidden()
