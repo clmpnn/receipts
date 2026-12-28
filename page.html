@@ -86,7 +86,9 @@
     @media (max-width: 380px) {
       body { padding-inline: 10px; }
       section { padding: 14px; }
+      dl { grid-template-columns: repeat(3, auto); }  /* a wide total gets more room */
       table { font-size: .88rem; }
+      th.number { white-space: normal; }  /* "GST inside" takes two lines if it has to */
     }
   </style>
 </head>

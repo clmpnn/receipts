@@ -114,6 +114,11 @@ A green test is only worth something if it can turn red.
 That check exists because one mistake used to slip through. With the first eleven tests,
 half a cent could be rounded either way, and all of them stayed green.
 
+The tests also run on a second computer, and that pays off. The first run of version 2 on
+GitHub [failed](https://github.com/clmpnn/receipts/actions/runs/52267487679), although
+everything had passed before. The font there is wider, so the table did not fit a phone of
+320 pixels.
+
 ## 6. Bugs found so far
 
 | Report | Severity |
