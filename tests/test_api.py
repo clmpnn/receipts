@@ -29,15 +29,26 @@ def test_a_receipt_is_saved_with_its_tax(visitor):
     assert receipt == LUNCH | {
         "id": receipt["id"],
         "gst_cents": 206,
+        "gst_rate": 9,
         "is_sample": False,
     }
     assert own(visitor) == [receipt]
 
 
+@pytest.mark.parametrize(
+    ("day", "rate", "gst"),
+    [("2022-12-31", 7, 164), ("2023-12-31", 8, 185), ("2024-01-01", 9, 206)],
+)
+def test_the_day_on_the_receipt_decides_the_rate(visitor, day, rate, gst):
+    receipt = add(visitor, date=day)
+
+    assert (receipt["gst_rate"], receipt["gst_cents"]) == (rate, gst)
+
+
 def test_a_zero_rated_receipt_holds_no_tax(visitor):
     receipt = add(visitor, is_zero_rated=True)
 
-    assert receipt["gst_cents"] == 0
+    assert (receipt["gst_rate"], receipt["gst_cents"]) == (0, 0)
 
 
 def test_sql_in_a_name_is_only_text(visitor):
@@ -136,7 +147,7 @@ def test_receipts_of_visitors_are_gone_after_a_week(visitor):
 
 
 def test_a_table_from_the_first_version_is_brought_up_to_date(visitor):
-    """The live table is older than the column visitor."""
+    """The live table is older than the columns gst_rate and visitor."""
     with main.connect() as cursor:
         cursor.execute(main.SCHEMA.split("ALTER TABLE")[0])
         cursor.execute(
@@ -147,14 +158,17 @@ def test_a_table_from_the_first_version_is_brought_up_to_date(visitor):
     assert visitor.get("/receipts").json()["count"] == len(main.SAMPLES)
 
 
-@pytest.mark.parametrize(("column", "value"), [("amount_cents", 0), ("gst_cents", -1)])
+@pytest.mark.parametrize(
+    ("column", "value"), [("amount_cents", 0), ("gst_cents", -1), ("gst_rate", 10)]
+)
 def test_the_database_refuses_what_the_app_would_never_send(visitor, column, value):
-    row = {"amount_cents": 1090, "gst_cents": 90} | {column: value}
+    row = {"amount_cents": 1090, "gst_cents": 90, "gst_rate": 9} | {column: value}
     visitor.get("/receipts")  # creates the table
 
     with pytest.raises(psycopg2.errors.CheckViolation), main.connect() as cursor:
         cursor.execute(
-            "INSERT INTO receipts (merchant, date, amount_cents, gst_cents)"
-            " VALUES ('Test', '2026-12-24', %(amount_cents)s, %(gst_cents)s)",
+            "INSERT INTO receipts (merchant, date, amount_cents, gst_cents, gst_rate)"
+            " VALUES ('Test', '2026-12-24', %(amount_cents)s, %(gst_cents)s,"
+            " %(gst_rate)s)",
             row,
         )

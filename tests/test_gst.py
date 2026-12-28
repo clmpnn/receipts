@@ -1,11 +1,13 @@
 """The tax itself. These tests need no database."""
 
+import datetime as dt
+
 import pytest
 
-from main import calculate_gst_cents
+from main import calculate_gst_cents, gst_rate_on
 
 
-class TestTheFormula:
+class TestTheFormulaAt9Percent:
     def test_exact_division(self):
         """1090 x 9 / 109 is exactly 90."""
         assert calculate_gst_cents(1090) == 90
@@ -48,3 +50,39 @@ class TestTheFormula:
     def test_negative_amount_raises_value_error(self):
         with pytest.raises(ValueError, match="Amount cannot be negative"):
             calculate_gst_cents(-500)
+
+
+@pytest.mark.parametrize(
+    ("day", "rate"),
+    [
+        # The first and the last day of every rate, from the table by IRAS
+        ("1994-04-01", 3),
+        ("2002-12-31", 3),
+        ("2003-01-01", 4),
+        ("2003-12-31", 4),
+        ("2004-01-01", 5),
+        ("2007-06-30", 5),
+        ("2007-07-01", 7),
+        ("2022-12-31", 7),
+        ("2023-01-01", 8),
+        ("2023-12-31", 8),
+        ("2024-01-01", 9),
+        ("2026-12-28", 9),
+    ],
+)
+def test_the_rate_of_a_day(day, rate):
+    assert gst_rate_on(dt.date.fromisoformat(day)) == rate
+
+
+def test_there_was_no_gst_before_april_1994():
+    with pytest.raises(ValueError, match="no GST before April 1, 1994"):
+        gst_rate_on(dt.date(1994, 3, 31))
+
+
+@pytest.mark.parametrize(
+    ("rate", "gst"),
+    [(3, 73), (4, 96), (5, 119), (7, 164), (8, 185), (9, 206)],
+)
+def test_the_tax_inside_25_dollars_at_every_rate(rate, gst):
+    """At 8%, for example: 2500 x 8 / 108 = 185.19"""
+    assert calculate_gst_cents(2500, rate=rate) == gst

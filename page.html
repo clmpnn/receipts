@@ -126,10 +126,11 @@
             <tr>
               <th scope="col">Merchant and date</th>
               <th scope="col" class="number">Total</th>
+              <th scope="col" class="number">Rate</th>
               <th scope="col" class="number">GST inside</th>
             </tr>
           </thead>
-          <tbody id="rows"><tr><td colspan="3">Loading the receipts.</td></tr></tbody>
+          <tbody id="rows"><tr><td colspan="4">Loading the receipts.</td></tr></tbody>
         </table>
       </div>
       <div class="under">
@@ -140,7 +141,7 @@
   </main>
 
   <footer>
-    <p>GST inside = total × 9 ÷ 109. $25.00 holds 2500 × 9 ÷ 109 = 206.42 cents, so $2.06.</p>
+    <p>GST inside = total × rate ÷ (100 + rate). At 9%, $25.00 holds 2500 × 9 ÷ 109 = 206.42 cents, so $2.06.</p>
     <p><a href="https://github.com/clmpnn/receipts">Code</a> ·
       <a href="https://github.com/clmpnn/receipts/blob/main/TESTPLAN.md">Test plan</a> ·
       <a href="https://github.com/clmpnn/receipts/tree/main/qa/bug-reports">Bug reports</a> ·
@@ -171,6 +172,7 @@
       tr.append(
         name,
         cell(dollars(receipt.amount_cents), "number"),
+        cell(`${receipt.gst_rate}%`, "number"),
         cell(dollars(receipt.gst_cents), "number"),
       );
       return tr;
@@ -178,7 +180,7 @@
 
     function note(text) {
       const td = cell(text);
-      td.colSpan = 3;
+      td.colSpan = 4;
       const tr = document.createElement("tr");
       tr.append(td);
       $("rows").replaceChildren(tr);
@@ -228,7 +230,7 @@
             is_zero_rated: $("zero").checked,
           }),
         });
-        say(`Saved. ${dollars(receipt.gst_cents)} of it is GST.`, "good");
+        say(`Saved. ${dollars(receipt.gst_cents)} of it is GST, at ${receipt.gst_rate}%.`, "good");
         $("form").reset();
         $("date").value = today();
         await show();

@@ -27,17 +27,38 @@ PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
 
 # --- The tax ---
 
+# The first day of each GST rate, newest first. From "GST rates over the years" by IRAS,
+# Singapore's tax office. TESTPLAN.md has the link.
+GST_RATES = (
+    (dt.date(2024, 1, 1), 9),
+    (dt.date(2023, 1, 1), 8),
+    (dt.date(2007, 7, 1), 7),
+    (dt.date(2004, 1, 1), 5),
+    (dt.date(2003, 1, 1), 4),
+    (dt.date(1994, 4, 1), 3),
+)
 
-def calculate_gst_cents(amount_cents: int, is_zero_rated: bool = False) -> int:
+
+def gst_rate_on(day: dt.date) -> int:
+    """Return the GST rate of this day, in percent."""
+    for first_day, rate in GST_RATES:
+        if day >= first_day:
+            return rate
+    raise ValueError("There was no GST before April 1, 1994")
+
+
+def calculate_gst_cents(
+    amount_cents: int, is_zero_rated: bool = False, rate: int = 9
+) -> int:
     """Return the GST inside a total that already includes it.
 
-    That is 9/109 of the total, not 9% of it. Half a cent rounds up.
+    At 9% that is 9/109 of the total, not 9% of it. Half a cent rounds up.
     """
     if amount_cents < 0:
         raise ValueError("Amount cannot be negative")
     if is_zero_rated:
         return 0
-    gst = Decimal(amount_cents) * 9 / 109
+    gst = Decimal(amount_cents) * rate / (100 + rate)
     return int(gst.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -59,6 +80,7 @@ class ReceiptOut(BaseModel):
     date: dt.date
     amount_cents: int
     gst_cents: int
+    gst_rate: int
     is_sample: bool
 
 
@@ -80,13 +102,17 @@ SCHEMA = """
         gst_cents INTEGER NOT NULL DEFAULT 0 CHECK (gst_cents >= 0),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+    ALTER TABLE receipts ADD COLUMN IF NOT EXISTS
+        gst_rate INTEGER NOT NULL DEFAULT 9 CHECK (gst_rate BETWEEN 0 AND 9);
     ALTER TABLE receipts ADD COLUMN IF NOT EXISTS visitor VARCHAR(32);
     CREATE INDEX IF NOT EXISTS ix_receipts_visitor ON receipts (visitor);
 """
 
 SAMPLE = "sample"  # the "visitor" that owns the receipts everyone can see
 SAMPLES = [
-    ReceiptIn(merchant="Kopitiam", date="2026-11-30", amount_cents=2500),
+    # The same total on both sides of a change of rate: 8% and 9%
+    ReceiptIn(merchant="Kopitiam", date="2023-12-31", amount_cents=2500),
+    ReceiptIn(merchant="Kopitiam", date="2024-01-01", amount_cents=2500),
     ReceiptIn(merchant="FairPrice", date="2026-12-01", amount_cents=5450),
     ReceiptIn(merchant="7-Eleven", date="2026-12-04", amount_cents=380),
     ReceiptIn(
@@ -137,13 +163,14 @@ def database() -> Iterator[RealDictCursor]:
 
 
 def save(cursor: RealDictCursor, receipt: ReceiptIn, visitor: str) -> dict[str, Any]:
-    gst = calculate_gst_cents(receipt.amount_cents, receipt.is_zero_rated)
+    rate = 0 if receipt.is_zero_rated else gst_rate_on(receipt.date)
+    gst = calculate_gst_cents(receipt.amount_cents, receipt.is_zero_rated, rate)
     # The values travel apart from the SQL, so nothing in them can run as a command.
     cursor.execute(
         """
         INSERT INTO receipts
-            (merchant, date, amount_cents, gst_cents, visitor)
-        VALUES (%s, %s, %s, %s, %s)
+            (merchant, date, amount_cents, gst_cents, gst_rate, visitor)
+        VALUES (%s, %s, %s, %s, %s, %s)
         RETURNING *, visitor = %s AS is_sample
         """,
         (
@@ -151,6 +178,7 @@ def save(cursor: RealDictCursor, receipt: ReceiptIn, visitor: str) -> dict[str, 
             receipt.date,
             receipt.amount_cents,
             gst,
+            rate,
             visitor,
             SAMPLE,
         ),
@@ -191,7 +219,7 @@ app = FastAPI(title="Singapore GST Ledger")
 
 @app.post("/receipts", status_code=201, response_model=ReceiptOut)
 def add_receipt(receipt: ReceiptIn, visitor: Visitor) -> dict[str, Any]:
-    """Save a receipt, with the GST inside it."""
+    """Save a receipt, with the GST rate of its day."""
     with database() as cursor:
         return save(cursor, receipt, visitor)
 

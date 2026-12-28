@@ -21,7 +21,7 @@ def page(browser: Browser, ledger: None, site: str) -> Iterator[Page]:
     context = browser.new_context(base_url=site)
     page = context.new_page()
     page.goto("/")
-    expect(page.get_by_role("cell", name="Kopitiam")).to_have_count(1)
+    expect(page.get_by_role("cell", name="Kopitiam")).to_have_count(2)
     yield page
     context.close()
 
@@ -35,11 +35,18 @@ def save(page: Page, merchant: str = "Grab", total: str = "25.00") -> None:
 def test_a_receipt_shows_up_with_its_tax(page):
     save(page)
 
-    expect(page.get_by_role("status")).to_have_text("Saved. $2.06 of it is GST.")
+    expect(page.get_by_role("status")).to_have_text("Saved. $2.06 of it is GST, at 9%.")
     first = page.locator("#rows tr").first
     expect(first).to_contain_text("Grab")
     expect(first).to_contain_text("$2.06")
     expect(page.locator("#count")).to_have_text(str(len(main.SAMPLES) + 1))
+
+
+def test_the_date_decides_the_rate(page):
+    page.get_by_label("Date on the receipt").fill("2023-12-31")
+    save(page)
+
+    expect(page.get_by_role("status")).to_have_text("Saved. $1.85 of it is GST, at 8%.")
 
 
 def test_a_name_with_code_in_it_is_shown_and_not_run(page):
