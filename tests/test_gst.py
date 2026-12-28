@@ -86,3 +86,10 @@ def test_there_was_no_gst_before_april_1994():
 def test_the_tax_inside_25_dollars_at_every_rate(rate, gst):
     """At 8%, for example: 2500 x 8 / 108 = 185.19"""
     assert calculate_gst_cents(2500, rate=rate) == gst
+
+
+def test_exactly_half_a_cent_rounds_up():
+    """At 9%, a total in whole cents never holds exactly half a cent of tax. At the 4%
+    of 2003 it can: 13 x 4 / 104 = 0.5. Python's own rounding would make that 0.
+    """
+    assert calculate_gst_cents(13, rate=4) == 1
