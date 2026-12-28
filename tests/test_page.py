@@ -1,5 +1,6 @@
 """The page, in a real browser."""
 
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -78,6 +79,13 @@ def test_delete_appears_with_the_first_own_receipt_and_spares_the_samples(page):
     expect(page.get_by_role("status")).to_have_text("Your receipts are deleted.")
     expect(page.locator("#rows tr")).to_have_count(len(main.SAMPLES))
     expect(delete).to_be_hidden()
+
+
+def test_the_page_says_when_the_database_does_not_answer(page, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_URL", "postgresql://me:secret@127.0.0.1:1/db")
+    page.reload()
+
+    expect(page.locator("#rows")).to_have_text(re.compile("does not answer"))
 
 
 @pytest.mark.parametrize("width", [320, 375, 768, 1280])

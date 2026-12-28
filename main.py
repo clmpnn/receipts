@@ -5,6 +5,7 @@ API, by calculate_gst_cents and by the database.
 """
 
 import datetime as dt
+import logging
 import os
 import re
 import secrets
@@ -17,12 +18,14 @@ from typing import Annotated, Any
 
 import psycopg2
 from fastapi import Depends, FastAPI, Query, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
+
+log = logging.getLogger(__name__)
 
 
 # --- The tax ---
@@ -236,6 +239,14 @@ Visitor = Annotated[str, Depends(find_visitor)]
 app = FastAPI(title="Singapore GST Ledger")
 
 
+@app.exception_handler(psycopg2.Error)
+def answer_database_error(request: Request, error: psycopg2.Error) -> JSONResponse:
+    """The log gets the reason. The visitor does not, because it can name the server."""
+    log.error("The database failed", exc_info=error)
+    detail = "The database does not answer. Please try again in a minute."
+    return JSONResponse({"detail": detail}, 503)
+
+
 @app.post("/receipts", status_code=201, response_model=ReceiptOut)
 def add_receipt(receipt: ReceiptIn, visitor: Visitor) -> dict[str, Any]:
     """Save a receipt, with the GST rate of its day."""
@@ -281,8 +292,16 @@ def delete_my_receipts(visitor: Visitor) -> dict[str, int]:
 
 
 @app.get("/health")
-def health() -> dict[str, bool]:
-    return {"ok": True, "database_connected": bool(DATABASE_URL)}
+def health(response: Response) -> dict[str, bool]:
+    """Ask the database something, so that the answer is true."""
+    try:
+        with database() as cursor:
+            cursor.execute("SELECT 1")
+        is_up = True
+    except psycopg2.Error:
+        is_up = False
+        response.status_code = 503
+    return {"ok": is_up, "database_connected": is_up}
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)

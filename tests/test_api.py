@@ -1,6 +1,7 @@
 """The API and the database behind it."""
 
 import datetime as dt
+import logging
 
 import psycopg2
 import pytest
@@ -221,3 +222,38 @@ def test_the_database_refuses_what_the_app_would_never_send(visitor, column, val
             " %(gst_rate)s)",
             row,
         )
+
+
+# --- When the database is gone ---
+
+
+@pytest.fixture
+def broken(visitor, monkeypatch):
+    """A visitor who comes while the database cannot be reached."""
+    monkeypatch.setattr(main, "DATABASE_URL", "postgresql://me:secret@127.0.0.1:1/db")
+    return visitor
+
+
+def test_health_asks_the_database(visitor):
+    response = visitor.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "database_connected": True}
+
+
+def test_health_admits_that_the_database_is_gone(broken):
+    response = broken.get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"ok": False, "database_connected": False}
+
+
+def test_the_reason_goes_to_the_log_and_not_to_the_visitor(broken, caplog):
+    with caplog.at_level(logging.ERROR):
+        response = broken.post("/receipts", json=LUNCH)
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "The database does not answer. Please try again in a minute."
+    }
+    assert "127.0.0.1" in caplog.text
