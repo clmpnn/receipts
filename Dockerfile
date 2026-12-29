@@ -7,7 +7,7 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=builder /packages /usr/local
 WORKDIR /app
-COPY main.py page.html ./
+COPY main.py page.html preview.png ./
 # Not as root, so a hole in the app is not a hole in the container
 RUN useradd --system visitor
 USER visitor

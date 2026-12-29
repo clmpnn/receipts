@@ -85,6 +85,7 @@ The live app describes them in detail at [/docs](https://receipts-sigma-five.ver
 | --- | --- |
 | `main.py` | The app: the tax, the database and the API |
 | `page.html` | The page |
+| `preview.png` | The picture next to a link to the page, for example on LinkedIn |
 | `tests/` | The tests of the tax, the API and the page |
 | `qa/` | The bug reports and the script that breaks the formula |
 | `Dockerfile` | Packs the app, so that it runs anywhere. The live app does not need it. |

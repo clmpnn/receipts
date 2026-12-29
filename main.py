@@ -18,12 +18,13 @@ from typing import Annotated, Any
 
 import psycopg2
 from fastapi import Depends, FastAPI, Query, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
+PREVIEW = Path(__file__).with_name("preview.png")
 
 log = logging.getLogger(__name__)
 
@@ -307,3 +308,9 @@ def health(response: Response) -> dict[str, bool]:
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def show_page() -> str:
     return PAGE
+
+
+@app.get("/preview.png", include_in_schema=False)
+def show_preview() -> FileResponse:
+    """The picture that LinkedIn, Slack and others show next to a link to the page."""
+    return FileResponse(PREVIEW)
